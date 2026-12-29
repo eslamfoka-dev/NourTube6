@@ -137,7 +137,7 @@ android {
             create("nt2ci") {
                 storeFile = file(ciKeystore)
                 storePassword = System.getenv("NT2_KEYSTORE_PASS")
-                keyAlias = "nt2"
+                keyAlias = "nourtube6"
                 keyPassword = System.getenv("NT2_KEYSTORE_PASS")
             }
         }
