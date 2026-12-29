@@ -77,7 +77,7 @@ class AnalyzeLinkViewModelTest {
     @Test
     fun `YouTube links use the fast NewPipe probe and never start yt-dlp`() {
         val engine = FakeEngine { media }
-        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), FakeYoutube(AppResult.Success(ytInfo)), favs)
+        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), FakeYoutube(AppResult.Success(ytInfo)), favs, history)
         vm.analyzeShared("https://www.youtube.com/watch?v=abcdefghijk")
         assertTrue(engine.analyzed.isEmpty())
         val ready = vm.state.value.phase as AnalyzeUiState.Phase.Ready
@@ -89,7 +89,7 @@ class AnalyzeLinkViewModelTest {
     @Test
     fun `when NewPipe fails, yt-dlp still reads the YouTube link`() {
         val engine = FakeEngine { media }
-        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), FakeYoutube(AppResult.Failure(AppError("boom"))), favs)
+        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), FakeYoutube(AppResult.Failure(AppError("boom"))), favs, history)
         vm.analyzeShared("https://www.youtube.com/watch?v=abcdefghijk")
         assertEquals(1, engine.analyzed.size)
         assertEquals(AnalyzeUiState.Phase.Ready(media), vm.state.value.phase)
@@ -123,7 +123,7 @@ class AnalyzeLinkViewModelTest {
 
     @Test
     fun `add to favorites saves the analyzed media once`() {
-        val vm = AnalyzeLinkViewModel(FakeEngine { media }, FakeQueue(), NoYoutube, favs)
+        val vm = AnalyzeLinkViewModel(FakeEngine { media }, FakeQueue(), NoYoutube, favs, history)
         vm.analyzeShared("https://x/v")
         vm.addToFavorites()
         vm.addToFavorites()
@@ -136,7 +136,7 @@ class AnalyzeLinkViewModelTest {
     @Test
     fun `shared text is reduced to its link and analyzed`() {
         val engine = FakeEngine { media }
-        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs)
+        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs, history)
         vm.analyzeShared("Look at this! https://www.instagram.com/reel/abc/?igsh=1 via app")
         assertEquals(listOf("https://www.instagram.com/reel/abc/?igsh=1"), engine.analyzed)
         assertEquals(AnalyzeUiState.Phase.Ready(media), vm.state.value.phase)
@@ -145,7 +145,7 @@ class AnalyzeLinkViewModelTest {
     @Test
     fun `text without a link is an error, and nothing is analyzed`() {
         val engine = FakeEngine { media }
-        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs)
+        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs, history)
         vm.onInputChange("hello")
         vm.analyze()
         assertTrue(engine.analyzed.isEmpty())
@@ -155,7 +155,7 @@ class AnalyzeLinkViewModelTest {
     @Test
     fun `engine failure keeps its reason and detail for the error card`() {
         val engine = FakeEngine { throw YtDlpException(YtDlpFailure.PRIVATE, "ERROR: Private video") }
-        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs)
+        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs, history)
         vm.analyzeShared("https://youtu.be/x")
         val error = vm.state.value.phase as AnalyzeUiState.Phase.Error
         assertEquals(YtDlpFailure.PRIVATE, error.failure)
@@ -184,7 +184,7 @@ class AnalyzeLinkViewModelTest {
     @Test
     fun `the same shared link twice is analyzed once`() {
         val engine = FakeEngine { media }
-        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs)
+        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs, history)
         vm.analyzeShared("https://x/v")
         vm.analyzeShared("https://x/v")
         assertEquals(1, engine.analyzed.size)
@@ -193,7 +193,7 @@ class AnalyzeLinkViewModelTest {
     @Test
     fun `a typed but unchecked link is still checked when shared`() {
         val engine = FakeEngine { media }
-        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs)
+        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs, history)
         vm.onInputChange("https://x/typed")
         vm.analyzeShared("https://x/typed")
         assertEquals(listOf("https://x/typed"), engine.analyzed)
@@ -203,7 +203,7 @@ class AnalyzeLinkViewModelTest {
     fun `a link whose last check failed is checked again when shared again`() {
         var fail = true
         val engine = FakeEngine { if (fail) throw YtDlpException(YtDlpFailure.NETWORK, null) else media }
-        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs)
+        val vm = AnalyzeLinkViewModel(engine, FakeQueue(), NoYoutube, favs, history)
         vm.analyzeShared("https://x/v")
         fail = false
         vm.analyzeShared("https://x/v")
