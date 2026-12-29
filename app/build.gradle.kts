@@ -123,7 +123,7 @@ android {
             // other in the outputs folder — and so it's obvious which file is which when sharing one.
             val flavor = flavorName.replaceFirstChar { it.uppercase() }
             (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
-                if (abi != null) "NourTube4-$flavor-$abi.apk" else "NourTube4-$flavor.apk"
+                if (abi != null) "NourTube6-$flavor-$abi.apk" else "NourTube6-$flavor.apk"
         }
     }
     // Self-signed release signing (personal-use app, sideloaded — not a store upload). The
@@ -152,28 +152,24 @@ android {
         // Debug builds install NEXT TO the real app as "NourTube Dev" (own package, own data), so a
         // test build never needs the owner's signed NourTube uninstalled. Releases are unaffected.
         debug {
-            // NourTube 4 identity (2026-12-25): its own package so it installs NEXT TO NourTube2/3
-            // instead of replacing them, and its own display name. Auto-update is OFF: the only
-            // update feed that exists points at NourTube2 APKs (a different package), and this
-            // build must never try to install one over itself.
-            applicationIdSuffix = ".nourtube4"
-            resValue("string", "app_name", "NourTube 4")
-            resValue("bool", "auto_update_enabled", "false")
+            // NourTube 6 identity (2026-12-30): the personal flavor already adds the
+            // ".nourtube6" applicationId suffix and the NourTube 6 name/feed — a build-type
+            // suffix here would STACK on the flavor's (that is how the first NT6 build came
+            // out as com.nourtube.app.nourtube6.nourtube4). Auto-update is ON and points at
+            // NourTube 6's own feed, so future NT6 builds install over this one.
+            resValue("string", "app_name", "NourTube 6")
+            resValue("bool", "auto_update_enabled", "true")
             resValue("string", "update_config_url",
-                "https://raw.githubusercontent.com/Eslamfoka/NourTube2-apk/main/update.json")
+                "https://raw.githubusercontent.com/eslamfoka-dev/NourTube6/main/update.json")
             signingConfigs.findByName("nt2ci")?.let { signingConfig = it }
         }
         release {
-            // NourTube2 identity, same as debug: a release build must install OVER the feed's
-            // debug builds (same package + same CI key) and keep updating from NourTube2's own
-            // feed - never the original app's package or feed. The first R8 smoke test caught
-            // the miss: the release APK installed as com.nourtube.app and could not be launched
-            // as NourTube2 at all.
-            applicationIdSuffix = ".nourtube4"
-            resValue("string", "app_name", "NourTube 4")
-            resValue("bool", "auto_update_enabled", "false")
+            // NourTube 6 identity, same as debug: no build-type suffix (the flavor carries
+            // ".nourtube6"), NourTube 6's own name and update feed.
+            resValue("string", "app_name", "NourTube 6")
+            resValue("bool", "auto_update_enabled", "true")
             resValue("string", "update_config_url",
-                "https://raw.githubusercontent.com/Eslamfoka/NourTube2-apk/main/update.json")
+                "https://raw.githubusercontent.com/eslamfoka-dev/NourTube6/main/update.json")
             // R8 + resource shrinking: the debug APKs the user was installing were ~91 MB and
             // felt slow — most of that is unminified debug dex + uncompressed native libs.
             isMinifyEnabled = true
