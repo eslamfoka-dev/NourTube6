@@ -18,7 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nourtube.app.feature.downloads.R
 
 /**
  * شاشة اختيار ميديا الصفحة: مربعات اختيار + اختيار الكل + تنزيل المحدد
@@ -39,7 +41,7 @@ fun WebMediaCollectorScreen(
 
     Column(modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("ميديا الصفحة (${selection.selectedCount}/${selection.totalCount})",
+            Text(stringResource(R.string.web_media_title_count, selection.selectedCount, selection.totalCount),
                 Modifier.weight(1f))
             TextButton(onClick = {
                 if (selection.allSelected) selection.clear() else selection.selectAll()
@@ -48,7 +50,7 @@ fun WebMediaCollectorScreen(
         }
 
         if (items.isEmpty()) {
-            Text("ما لقيناش صور أو فيديوهات في الصفحة دي.")
+            Text(stringResource(R.string.web_media_empty))
         }
 
         LazyColumn(Modifier.weight(1f)) {
@@ -80,6 +82,6 @@ fun WebMediaCollectorScreen(
             onClick = { onDownloadSelected(selection.selectedInPageOrder()) },
             enabled = selection.selectedCount > 0,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("تنزيل المحدد (${selection.selectedCount})") }
+        ) { Text(stringResource(R.string.web_media_download_selected, selection.selectedCount)) }
     }
 }

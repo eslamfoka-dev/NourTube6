@@ -134,4 +134,21 @@
     <string name="qs_started">بدأ التحميل. تابعه في مدير التنزيلات.</string>
     <string name="qs_direct_only">تعذّر قراءة جودات أخرى لهذا الفيديو. يمكنك تحميله كما هو.</string>
     <string name="qs_original">تحميل بالجودة الأصلية</string>
+    <string name="web_media_title_count">ميديا الصفحة (%1$d/%2$d)</string>
+    <string name="web_media_empty">ما لقيناش صور أو فيديوهات في الصفحة دي.</string>
+    <string name="web_media_download_selected">تنزيل المحدد (%1$d)</string>
+    <string name="dl_tool_url_label">رابط الفيديو</string>
+    <string name="dl_tool_url_placeholder">الصق أي رابط هنا</string>
+    <string name="dl_tool_frame_at_label">لحظة الصورة (زي 0:45)</string>
+    <string name="dl_tool_frames_interval_label">فريم كل (ثانية)</string>
+    <string name="dl_tool_frames_max_label">أقصى عدد فريمات</string>
+    <string name="dl_tool_running_hint">بيتنفّذ… تابع التقدم في «ملفاتي».</string>
+    <string name="dl_tool_latest_result">نتيجة آخر استخراج</string>
+    <string name="dl_tool_all_extracted">كل الصور والفريمات المستخرجة</string>
+    <string name="dl_tool_refresh">تحديث</string>
+    <string name="dl_tool_clip_from">من</string>
+    <string name="dl_tool_clip_to">إلى</string>
+    <string name="dl_tool_delete">حذف</string>
+    <string name="dl_tool_add_clip">ضيف لقطة</string>
+    <string name="dl_tool_save_mode">طريقة الحفظ</string>
 </resources>

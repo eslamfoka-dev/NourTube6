@@ -70,8 +70,8 @@ fun DownloaderToolScreen(
             OutlinedTextField(
                 value = state.url,
                 onValueChange = viewModel::onUrlChange,
-                label = { Text("رابط الفيديو") },
-                placeholder = { Text("الصق أي رابط هنا") },
+                label = { Text(stringResource(R.string.dl_tool_url_label)) },
+                placeholder = { Text(stringResource(R.string.dl_tool_url_placeholder)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -134,7 +134,7 @@ fun DownloaderToolScreen(
                 OutlinedTextField(
                     value = state.frameAtText,
                     onValueChange = viewModel::onFrameAtChange,
-                    label = { Text("لحظة الصورة (زي 0:45)") },
+                    label = { Text(stringResource(R.string.dl_tool_frame_at_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -150,7 +150,7 @@ fun DownloaderToolScreen(
                     OutlinedTextField(
                         value = state.framesIntervalText,
                         onValueChange = viewModel::onFramesIntervalChange,
-                        label = { Text("فريم كل (ثانية)") },
+                        label = { Text(stringResource(R.string.dl_tool_frames_interval_label)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -158,7 +158,7 @@ fun DownloaderToolScreen(
                     OutlinedTextField(
                         value = state.framesMaxText,
                         onValueChange = viewModel::onFramesMaxChange,
-                        label = { Text("أقصى عدد فريمات") },
+                        label = { Text(stringResource(R.string.dl_tool_frames_max_label)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
@@ -180,7 +180,7 @@ fun DownloaderToolScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircularProgressIndicator()
-                Text("بيتنفّذ… تابع التقدم في «ملفاتي».")
+                Text(stringResource(R.string.dl_tool_running_hint))
             }
         }
 
@@ -209,7 +209,7 @@ fun DownloaderToolScreen(
         // NourTube 6: نتائج الاستخراج بتتعرض هنا في الأداة نفسها — آخر استخراج الأول،
         // وبعده كل المستخرجات المحفوظة. قبل كده ماكانش فيه أي عرض وكانت الملفات بتتدفن.
         if (state.latestResultImages.isNotEmpty()) {
-            Text("نتيجة آخر استخراج", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.dl_tool_latest_result), style = MaterialTheme.typography.titleMedium)
             ExtractedImageGrid(paths = state.latestResultImages)
         }
         if (state.extractedImages.isNotEmpty()) {
@@ -218,12 +218,12 @@ fun DownloaderToolScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "كل الصور والفريمات المستخرجة",
+                    stringResource(R.string.dl_tool_all_extracted),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = viewModel::refreshExtractedImages) {
-                    Text("تحديث")
+                    Text(stringResource(R.string.dl_tool_refresh))
                 }
             }
             ExtractedImageGrid(paths = state.extractedImages)
@@ -312,26 +312,26 @@ private fun ClipsTab(state: DownloaderToolState, viewModel: DownloaderToolViewMo
                 OutlinedTextField(
                     value = clip.startText,
                     onValueChange = { viewModel.updateClip(index, startText = it) },
-                    label = { Text("من") },
+                    label = { Text(stringResource(R.string.dl_tool_clip_from)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
                     value = clip.endText,
                     onValueChange = { viewModel.updateClip(index, endText = it) },
-                    label = { Text("إلى") },
+                    label = { Text(stringResource(R.string.dl_tool_clip_to)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = { viewModel.removeClip(index) }) {
-                    Text("حذف")
+                    Text(stringResource(R.string.dl_tool_delete))
                 }
             }
         }
         OutlinedButton(onClick = viewModel::addClip) {
-            Text("ضيف لقطة")
+            Text(stringResource(R.string.dl_tool_add_clip))
         }
-        Text("طريقة الحفظ", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.dl_tool_save_mode), style = MaterialTheme.typography.titleSmall)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ClipOutputModeUi.entries.forEach { mode ->
                 FilterChip(

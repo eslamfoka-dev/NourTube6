@@ -218,7 +218,11 @@ class QueueAutoAdvancer @Inject constructor(
         val resolved = runCatching { streamResolver.resolveOptions(candidate.id) }.getOrNull()
         if (resolved !is AppResult.Success) {
             val kind = (resolved as? AppResult.Failure)?.error?.failureKind
-            return if (kind == NetworkFailureKind.CONTENT_UNAVAILABLE) {
+            // AppError's own contract: a null failureKind means "not a classified network
+            // failure" — a deterministic content/resolve problem (deleted/private/unsupported),
+            // exactly like CONTENT_UNAVAILABLE. Only a positively classified network kind
+            // (throttle, bot-check, timeout, DNS…) counts as transient here.
+            return if (kind == null || kind == NetworkFailureKind.CONTENT_UNAVAILABLE) {
                 AdvanceAttempt.PERMANENT_FAILURE
             } else {
                 AdvanceAttempt.TRANSIENT_FAILURE

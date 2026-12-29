@@ -134,4 +134,21 @@ Share a video link and choose “Save to favorites (NourTube)”, or tap “Add 
     <string name="qs_started">Download started. See it in the Download Manager.</string>
     <string name="qs_direct_only">Couldn’t read other qualities for this video. You can still download it as it is.</string>
     <string name="qs_original">Download original quality</string>
+    <string name="web_media_title_count">Page media (%1$d/%2$d)</string>
+    <string name="web_media_empty">No images or videos were found on this page.</string>
+    <string name="web_media_download_selected">Download selected (%1$d)</string>
+    <string name="dl_tool_url_label">Video link</string>
+    <string name="dl_tool_url_placeholder">Paste any link here</string>
+    <string name="dl_tool_frame_at_label">Frame moment (e.g. 0:45)</string>
+    <string name="dl_tool_frames_interval_label">Frame every (seconds)</string>
+    <string name="dl_tool_frames_max_label">Max number of frames</string>
+    <string name="dl_tool_running_hint">Working… follow the progress in My Files.</string>
+    <string name="dl_tool_latest_result">Latest extraction result</string>
+    <string name="dl_tool_all_extracted">All extracted images and frames</string>
+    <string name="dl_tool_refresh">Refresh</string>
+    <string name="dl_tool_clip_from">From</string>
+    <string name="dl_tool_clip_to">To</string>
+    <string name="dl_tool_delete">Delete</string>
+    <string name="dl_tool_add_clip">Add a clip</string>
+    <string name="dl_tool_save_mode">How to save</string>
 </resources>
