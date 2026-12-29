@@ -332,19 +332,24 @@ class PlayerViewModelTest {
         assertEquals("the re-resolve must bypass the cache", true, resolver.lastForceRefresh)
     }
 
-    /** Once only — a link that keeps being refused is a real answer, not a loop. */
+    /**
+     * Bounded, not a loop — NourTube 6 raised the budget from one re-resolve to three (carrier
+     * CGNAT can rotate the exit IP more than once under a playing video), but a link that is
+     * STILL refused after the third re-resolve is a real answer and must surface.
+     */
     @Test
-    fun `a second rejected stream URL stops re-resolving and reports it`() = runTest {
+    fun `a fourth rejected stream URL stops re-resolving and reports it`() = runTest {
         val resolver = ImmediateStreamResolver(AppResult.Success(sampleOptions))
         val connection = FakePlayerConnection()
         val viewModel = newViewModel(streamResolver = resolver, playerConnection = connection)
 
-        connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED)
-        val playsAfterFirst = connection.playStreamCallCount
+        repeat(3) { connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED) }
+        assertEquals("three rejections should still recover", PlayerUiState.Ready, viewModel.uiState.value)
+        val playsAfterThird = connection.playStreamCallCount
         connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED)
 
-        assertTrue("second failure must surface", viewModel.uiState.value is PlayerUiState.Error)
-        assertEquals("must not re-resolve again", playsAfterFirst, connection.playStreamCallCount)
+        assertTrue("fourth failure must surface", viewModel.uiState.value is PlayerUiState.Error)
+        assertEquals("must not re-resolve again", playsAfterThird, connection.playStreamCallCount)
     }
 
     /**
@@ -386,15 +391,14 @@ class PlayerViewModelTest {
         assertFalse(state.message, state.message.contains("VPN"))
     }
 
-    /** An explicit user Retry re-arms the one-shot: they may have switched VPN server meanwhile. */
+    /** An explicit user Retry re-arms the re-resolve budget: they may have switched VPN server meanwhile. */
     @Test
     fun `retry re-arms the automatic re-resolve`() = runTest {
         val resolver = ImmediateStreamResolver(AppResult.Success(sampleOptions))
         val connection = FakePlayerConnection()
         val viewModel = newViewModel(streamResolver = resolver, playerConnection = connection)
 
-        connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED)
-        connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED)
+        repeat(4) { connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED) }
         assertTrue(viewModel.uiState.value is PlayerUiState.Error)
 
         viewModel.retry()
