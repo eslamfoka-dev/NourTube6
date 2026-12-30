@@ -334,22 +334,23 @@ class PlayerViewModelTest {
 
     /**
      * Bounded, not a loop — NourTube 6 raised the budget from one re-resolve to three (carrier
-     * CGNAT can rotate the exit IP more than once under a playing video), but a link that is
-     * STILL refused after the third re-resolve is a real answer and must surface.
+     * CGNAT can rotate the exit IP more than once under a playing video), and 6.3 raised it to
+     * six spread over ~67 s (the bot-check cooldown alone is a minute), but a link that is
+     * STILL refused after the sixth re-resolve is a real answer and must surface.
      */
     @Test
-    fun `a fourth rejected stream URL stops re-resolving and reports it`() = runTest {
+    fun `a seventh rejected stream URL stops re-resolving and reports it`() = runTest {
         val resolver = ImmediateStreamResolver(AppResult.Success(sampleOptions))
         val connection = FakePlayerConnection()
         val viewModel = newViewModel(streamResolver = resolver, playerConnection = connection)
 
-        repeat(3) { connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED) }
-        assertEquals("three rejections should still recover", PlayerUiState.Ready, viewModel.uiState.value)
-        val playsAfterThird = connection.playStreamCallCount
+        repeat(6) { connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED) }
+        assertEquals("six rejections should still recover", PlayerUiState.Ready, viewModel.uiState.value)
+        val playsAfterSixth = connection.playStreamCallCount
         connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED)
 
-        assertTrue("fourth failure must surface", viewModel.uiState.value is PlayerUiState.Error)
-        assertEquals("must not re-resolve again", playsAfterThird, connection.playStreamCallCount)
+        assertTrue("seventh failure must surface", viewModel.uiState.value is PlayerUiState.Error)
+        assertEquals("must not re-resolve again", playsAfterSixth, connection.playStreamCallCount)
     }
 
     /**
@@ -398,7 +399,7 @@ class PlayerViewModelTest {
         val connection = FakePlayerConnection()
         val viewModel = newViewModel(streamResolver = resolver, playerConnection = connection)
 
-        repeat(4) { connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED) }
+        repeat(7) { connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED) }
         assertTrue(viewModel.uiState.value is PlayerUiState.Error)
 
         viewModel.retry()
