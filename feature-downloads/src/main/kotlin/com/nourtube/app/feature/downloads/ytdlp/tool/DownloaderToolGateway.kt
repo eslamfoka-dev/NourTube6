@@ -39,6 +39,21 @@ interface DownloaderToolGateway {
 
     suspend fun previewStream(media: ToolMediaSummary, quality: ToolQualityChoice?): PreviewStream
 
+    /** NourTube 6.2: مصغرة واحدة من شريط فريمات التايم لاين — وقتها وملف صورتها. */
+    data class TimelineThumb(val atMs: Long, val path: String)
+
+    /**
+     * NourTube 6.2: فريمات مصغرة (عرض 320) للمدى [startMs]..[endMs] بحد أقصى [maxCount]،
+     * عشان التايم لاين يعرض كل فريم وصورة زي برامج المونتاج. الفشل بيرجع قايمة فاضية
+     * (الشريط بيختفي بهدوء) ومش بيوقع الأداة.
+     */
+    suspend fun timelineThumbnails(
+        media: ToolMediaSummary,
+        startMs: Long,
+        endMs: Long,
+        maxCount: Int,
+    ): List<TimelineThumb>
+
     /** تنزيل الفيديو كاملًا بالجودة المختارة. يرجع معرّف الجوب في «ملفاتي». */
     suspend fun enqueueFullVideo(media: ToolMediaSummary, quality: ToolQualityChoice): String
 

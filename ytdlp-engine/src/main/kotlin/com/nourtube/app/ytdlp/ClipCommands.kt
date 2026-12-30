@@ -91,6 +91,7 @@ internal fun ffmpegFramesEveryArgs(
     startMs: Long = 0L,
     endMs: Long? = null,
     userAgent: String? = null,
+    scaleWidth: Int? = null,
 ): List<String> {
     require(maxFrames > 0) { "maxFrames must be positive: $maxFrames" }
     require(endMs == null || endMs > startMs) { "end ($endMs) must be after start ($startMs)" }
@@ -102,7 +103,14 @@ internal fun ffmpegFramesEveryArgs(
         if (startMs > 0L) { add("-ss"); add(formatSeconds(startMs)) }
         add("-i"); add(input)
         if (endMs != null) { add("-t"); add(formatSeconds(endMs - startMs)) }
-        add("-vf"); add(fpsFilter(intervalMs))
+        add("-vf"); add(
+            if (scaleWidth != null) {
+                // NourTube 6.2: مصغرات التايم لاين — فريمات صغيرة تكفي للشريط وبتتولد أسرع.
+                fpsFilter(intervalMs) + ",scale=w='min(iw,$scaleWidth)':h=-2"
+            } else {
+                fpsFilter(intervalMs)
+            },
+        )
         add("-frames:v"); add(maxFrames.toString())
         if (format == FrameFormat.JPG) { add("-q:v"); add(jpegQuality.coerceIn(2, 31).toString()) }
         add(outputPattern.absolutePath)

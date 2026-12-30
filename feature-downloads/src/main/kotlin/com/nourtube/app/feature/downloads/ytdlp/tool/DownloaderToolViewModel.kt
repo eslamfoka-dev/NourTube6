@@ -51,6 +51,10 @@ class DownloaderToolViewModel @Inject constructor(
                 previewFailed = false,
                 selectionStartMs = null,
                 selectionEndMs = null,
+                timelineThumbs = emptyList(),
+                thumbsRangeStartMs = null,
+                thumbsRangeEndMs = null,
+                thumbsLoading = false,
             )
         }
     }
@@ -87,6 +91,10 @@ class DownloaderToolViewModel @Inject constructor(
                         previewFailed = false,
                         selectionStartMs = null,
                         selectionEndMs = null,
+                        timelineThumbs = emptyList(),
+                        thumbsRangeStartMs = null,
+                        thumbsRangeEndMs = null,
+                        thumbsLoading = false,
                     )
                 }
                 // NourTube 6.1: معاينة التايم لاين بتتجهز في الخلفية بعد التحليل على طول.
@@ -223,6 +231,36 @@ class DownloaderToolViewModel @Inject constructor(
                     maxFrames = maxFrames,
                     startMs = range.startMs,
                     endMs = range.endMs,
+                )
+            }
+        }
+    }
+
+    /**
+     * NourTube 6.2: توليد فريمات الشريط المصغر لمدى التايم لاين الظاهر. بيشتغل في الخلفية
+     * من غير ما يقفل الأزرار، والنتيجة بتتحط بس لو الوسائط والمدى لسه هما اللي اتطلبوا.
+     */
+    fun loadTimelineThumbs(startMs: Long, endMs: Long, maxCount: Int) {
+        val state = _state.value
+        val media = state.media ?: return
+        if (state.thumbsLoading) return
+        if (state.thumbsRangeStartMs == startMs && state.thumbsRangeEndMs == endMs &&
+            state.timelineThumbs.isNotEmpty()
+        ) {
+            return
+        }
+        _state.update { it.copy(thumbsLoading = true) }
+        viewModelScope.launch {
+            val thumbs = runCatching {
+                gateway.timelineThumbnails(media, startMs, endMs, maxCount)
+            }.getOrDefault(emptyList())
+            _state.update {
+                if (it.media != media) it.copy(thumbsLoading = false)
+                else it.copy(
+                    timelineThumbs = thumbs,
+                    thumbsRangeStartMs = startMs,
+                    thumbsRangeEndMs = endMs,
+                    thumbsLoading = false,
                 )
             }
         }

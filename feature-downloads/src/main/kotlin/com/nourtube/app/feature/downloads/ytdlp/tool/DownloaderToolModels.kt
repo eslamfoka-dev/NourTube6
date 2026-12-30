@@ -81,6 +81,12 @@ data class DownloaderToolState(
     /** NourTube 6.1: تحديد التايم لاين بأزرار «من هنا/إلى هنا» (ملي ثانية). */
     val selectionStartMs: Long? = null,
     val selectionEndMs: Long? = null,
+    /** NourTube 6.2: فريمات الشريط المصغر المعروضة حاليًا في التايم لاين ومداها. */
+    val timelineThumbs: List<DownloaderToolGateway.TimelineThumb> = emptyList(),
+    val thumbsRangeStartMs: Long? = null,
+    val thumbsRangeEndMs: Long? = null,
+    /** NourTube 6.2: توليد المصغرات شغال — مؤشر صغير بس، مش بيقفل الأزرار زي busy. */
+    val thumbsLoading: Boolean = false,
 ) {
     val selectedQuality: ToolQualityChoice?
         get() = qualities.firstOrNull { it.id == selectedQualityId }

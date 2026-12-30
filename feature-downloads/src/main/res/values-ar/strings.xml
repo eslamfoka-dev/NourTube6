@@ -165,4 +165,6 @@
     <string name="dl_tool_preview_unavailable">المعاينة مش متاحة للرابط ده — التبويبات اللي تحت شغالة عادي.</string>
     <string name="dl_tool_selection">الجزء المحدد</string>
     <string name="dl_tool_frame_word">فريم</string>
+    <string name="dl_tool_thumbs_loading">بيجهّز الفريمات…</string>
+    <string name="dl_tool_thumbs_hint">اتحرك على الفيديو أو زوّم والفريمات هتظهر هنا.</string>
 </resources>

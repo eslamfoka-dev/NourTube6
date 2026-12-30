@@ -165,4 +165,6 @@ Share a video link and choose “Save to favorites (NourTube)”, or tap “Add 
     <string name="dl_tool_preview_unavailable">Preview is not available for this link — the tabs below still work.</string>
     <string name="dl_tool_selection">Selection</string>
     <string name="dl_tool_frame_word">Frame</string>
+    <string name="dl_tool_thumbs_loading">Preparing the frames…</string>
+    <string name="dl_tool_thumbs_hint">Move along the video or zoom in and the frames will appear here.</string>
 </resources>

@@ -44,6 +44,9 @@ import javax.inject.Singleton
  * بيتحفظ هنا وقت التحليل ويتستعاد بالـid.
  */
 @Singleton
+/** أقصى مدى لمصغرات التايم لاين يتنزّل كجزء محلي (5 دقايق)؛ الأوسع من كده بيقرا من الرابط. */
+private const val SECTION_THUMBS_MAX_MS = 300_000L
+
 class DownloaderToolGatewayImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val analyzer: LinkAnalyzer,
@@ -180,6 +183,82 @@ class DownloaderToolGatewayImpl @Inject constructor(
     /** حذف مجلد الجزء المؤقت اللي اتنزّل للاستخراج (الملف جواه clip-000/). */
     private fun deleteSectionOf(sectionFile: File) {
         runCatching { sectionFile.parentFile?.parentFile?.deleteRecursively() }
+    }
+
+    /** كاش مصغرات التايم لاين: آخر مدى اتولد لكل رابط، عشان السحب رايح جاي ميعيدش التوليد. */
+    private val thumbsCache = mutableMapOf<String, List<DownloaderToolGateway.TimelineThumb>>()
+
+    override suspend fun timelineThumbnails(
+        media: ToolMediaSummary,
+        startMs: Long,
+        endMs: Long,
+        maxCount: Int,
+    ): List<DownloaderToolGateway.TimelineThumb> {
+        val realMedia = resolvedMedia[media.sourceUrl] ?: return emptyList()
+        if (endMs <= startMs || maxCount < 1) return emptyList()
+        val cacheKey = "${media.sourceUrl}|$startMs|$endMs|$maxCount"
+        thumbsCache[cacheKey]?.let { return it }
+        val option = bestVideoOption(realMedia)
+        val intervalMs = maxOf(40L, (endMs - startMs) / maxCount)
+        val outDir = File(toolDir(), "jimmi-thumbs/${System.currentTimeMillis()}")
+        val frames = try {
+            if (endMs - startMs <= SECTION_THUMBS_MAX_MS) {
+                // نفس طريق 6.1 الموثوق: الجزء يتنزل محليًا الأول وبعدين الفريمات من الملف.
+                val section = downloadSectionFile(realMedia, option, ClipRange(startMs, endMs))
+                try {
+                    clipEngine.extractFramesEvery(
+                        source = FrameSource.LocalFile(section),
+                        intervalMs = intervalMs,
+                        outputDir = outDir,
+                        maxFrames = maxCount + 2,
+                        durationMs = endMs - startMs,
+                        scaleWidth = 320,
+                    ).map { it.copy(atMs = startMs + (it.atMs ?: 0L)) }
+                } finally {
+                    deleteSectionOf(section)
+                }
+            } else {
+                // مدى واسع (زوم بره): قراءة مباشرة من الرابط بسييك — الفريمات رخيصة والباندويدث
+                // على قد المدى بس، والفشل هنا بيرجع فاضي من غير ما يوقع حاجة.
+                clipEngine.extractFramesEvery(
+                    source = FrameSource.RemoteUrl.from(realMedia, option),
+                    intervalMs = intervalMs,
+                    outputDir = outDir,
+                    maxFrames = maxCount + 2,
+                    startMs = startMs,
+                    endMs = endMs,
+                    durationMs = media.durationMs,
+                    scaleWidth = 320,
+                )
+            }
+        } catch (e: Exception) {
+            return emptyList()
+        }
+        val thumbs = frames
+            .filter { it.file.isFile && it.length() > 0L }
+            .mapNotNull { frame ->
+                frame.atMs?.let { at ->
+                    DownloaderToolGateway.TimelineThumb(atMs = at, path = frame.file.absolutePath)
+                }
+            }
+            .sortedBy { it.atMs }
+        if (thumbs.isNotEmpty()) {
+            thumbsCache.clear()
+            thumbsCache[cacheKey] = thumbs
+            pruneThumbsDirs(keep = outDir)
+        }
+        return thumbs
+    }
+
+    /** يسيب أحدث 3 مجلدات مصغرات ويمسح الباقي عشان المساحة متتمليش. */
+    private fun pruneThumbsDirs(keep: File) {
+        runCatching {
+            val dirs = File(toolDir(), "jimmi-thumbs").listFiles()
+                ?.filter { it.isDirectory }
+                ?.sortedByDescending { it.lastModified() }
+                ?: return
+            dirs.drop(3).forEach { if (it != keep) it.deleteRecursively() }
+        }
     }
 
     override suspend fun extractFrameAt(media: ToolMediaSummary, atMs: Long): String {

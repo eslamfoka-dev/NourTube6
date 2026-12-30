@@ -1,13 +1,23 @@
 package com.nourtube.app.feature.downloads.ytdlp.tool
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -22,12 +32,19 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlin.math.abs
 import androidx.media3.common.MediaItem
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -48,6 +65,7 @@ import kotlin.math.roundToLong
  * الأزرار بتشتغل على موضع المشغّل الحالي: «صورة هنا» تلقط فريم اللحظة، و«من هنا/إلى هنا»
  * بيعلّموا بداية ونهاية جزء يتنزّل لقطة أو يتاخد منه فريمات — من غير كتابة أرقام في خانات.
  */
+@OptIn(ExperimentalLayoutApi::class, FlowPreview::class)
 @Composable
 fun TimelineEditor(
     urls: List<String>,
@@ -56,6 +74,9 @@ fun TimelineEditor(
     selectionStartMs: Long?,
     selectionEndMs: Long?,
     busy: Boolean,
+    thumbs: List<DownloaderToolGateway.TimelineThumb>,
+    thumbsLoading: Boolean,
+    onNeedThumbs: (Long, Long, Int) -> Unit,
     onFrameHere: (Long) -> Unit,
     onSetStart: (Long) -> Unit,
     onSetEnd: (Long) -> Unit,
@@ -105,6 +126,21 @@ fun TimelineEditor(
 
     // الزوم: 1 = الفيديو كله في الشريط، وبيكبر لحد ما الشريط الدقيق يعرض ثانية واحدة.
     var zoom by remember { mutableFloatStateOf(1f) }
+
+    // NourTube 6.2: طلب فريمات الشريط المصغر للمدى الظاهر — بعد ما السحب يقف 700ms بس،
+    // عشان السحب المستمر ميولّعش توليد ورا توليد.
+    LaunchedEffect(player) {
+        snapshotFlow { positionMs to zoom }
+            .debounce(700)
+            .collect { (pos, z) ->
+                val total = durationMs
+                if (total > 0L) {
+                    val win = (total / z.toDouble()).roundToLong().coerceIn(1_000L, total)
+                    val start = (pos - win / 2).coerceIn(0L, total - win)
+                    onNeedThumbs(start, start + win, THUMB_COUNT)
+                }
+            }
+    }
     val totalMs = durationMs.coerceAtLeast(0L)
     val windowMs = if (totalMs > 0L) {
         (totalMs / zoom.toDouble()).roundToLong().coerceIn(1_000L, totalMs)
@@ -212,8 +248,21 @@ fun TimelineEditor(
                         },
                     ) { Text(stringResource(R.string.dl_tool_next_frame)) }
                 }
+                // NourTube 6.2: شريط الفريمات المصغر — كل فريم وصورة قدام عينك زي برامج
+                // المونتاج، ودوسة على أي فريم تنقلك لعنده.
+                TimelineFilmstrip(
+                    thumbs = thumbs,
+                    loading = thumbsLoading,
+                    positionMs = positionMs,
+                    onSeek = { player.seekTo(it) },
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // FlowRow مش Row: بـRow ثابت «إلى هنا» كانت بتتفعص عموديًا على الشاشات الضيقة
+            // (بلاغ إسلام من تجربة 6.1) — هنا الأزرار بتنزل سطر جديد بدل ما تتكسر.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Button(
                     onClick = { onFrameHere(positionMs) },
                     enabled = !busy,
@@ -238,7 +287,10 @@ fun TimelineEditor(
                 )
             }
             if (selectionStartMs != null && selectionEndMs != null && selectionEndMs > selectionStartMs) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Button(
                         onClick = onDownloadSelection,
                         enabled = !busy,
@@ -253,6 +305,81 @@ fun TimelineEditor(
     }
 }
 
+/**
+ * شريط الفريمات المصغر (NourTube 6.2): صف أفقي بصورة كل فريم ووقته تحته، والفريم اللي
+ * المشغّل واقف عنده مميز بحد، والشريط بيتحرك مع التشغيل عشان الفريم الحالي يفضل باين.
+ */
+@Composable
+private fun TimelineFilmstrip(
+    thumbs: List<DownloaderToolGateway.TimelineThumb>,
+    loading: Boolean,
+    positionMs: Long,
+    onSeek: (Long) -> Unit,
+) {
+    if (thumbs.isEmpty()) {
+        if (loading) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                Text(
+                    stringResource(R.string.dl_tool_thumbs_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        } else {
+            Text(
+                stringResource(R.string.dl_tool_thumbs_hint),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        return
+    }
+    val interval = if (thumbs.size > 1) thumbs[1].atMs - thumbs[0].atMs else 1_000L
+    val nearestIndex = thumbs.indices.minByOrNull { abs(thumbs[it].atMs - positionMs) } ?: 0
+    val listState = rememberLazyListState()
+    LaunchedEffect(nearestIndex) {
+        runCatching { listState.animateScrollToItem(nearestIndex) }
+    }
+    LazyRow(
+        state = listState,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        items(thumbs, key = { it.atMs }) { thumb ->
+            val isCurrent = abs(thumb.atMs - positionMs) <= interval / 2
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                AsyncImage(
+                    model = thumb.path,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(width = 76.dp, height = 44.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .then(
+                            if (isCurrent) {
+                                Modifier.border(
+                                    2.dp,
+                                    MaterialTheme.colorScheme.primary,
+                                    RoundedCornerShape(4.dp),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .clickable { onSeek(thumb.atMs) },
+                )
+                Text(
+                    formatTimestampMs(thumb.atMs),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+
+private const val THUMB_COUNT = 24
 private const val DEFAULT_FPS = 30
 private const val DEFAULT_PREVIEW_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"

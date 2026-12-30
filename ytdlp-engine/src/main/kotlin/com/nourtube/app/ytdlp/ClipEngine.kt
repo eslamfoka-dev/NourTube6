@@ -79,6 +79,7 @@ interface ClipEngine {
         startMs: Long = 0L,
         endMs: Long? = null,
         durationMs: Long? = null,
+        scaleWidth: Int? = null,
         onProgress: (ClipProgress) -> Unit = {},
     ): List<FrameFile>
 
@@ -260,6 +261,7 @@ class YoutubeDlClipEngine @Inject constructor(
         startMs: Long,
         endMs: Long?,
         durationMs: Long?,
+        scaleWidth: Int?,
         onProgress: (ClipProgress) -> Unit,
     ): List<FrameFile> {
         require(intervalMs > 0L) { "frame interval must be positive: $intervalMs" }
@@ -275,6 +277,7 @@ class YoutubeDlClipEngine @Inject constructor(
                 runFfmpeg(
                     ffmpegFramesEveryArgs(
                         input, intervalMs, pattern, format, jpegQuality, maxFrames, startMs, endMs, userAgent,
+                        scaleWidth = scaleWidth,
                     ),
                 )
             }
