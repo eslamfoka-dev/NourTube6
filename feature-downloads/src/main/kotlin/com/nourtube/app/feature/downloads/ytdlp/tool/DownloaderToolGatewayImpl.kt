@@ -235,7 +235,7 @@ class DownloaderToolGatewayImpl @Inject constructor(
             return emptyList()
         }
         val thumbs = frames
-            .filter { it.file.isFile && it.length() > 0L }
+            .filter { it.file.isFile && it.file.length() > 0L }
             .mapNotNull { frame ->
                 frame.atMs?.let { at ->
                     DownloaderToolGateway.TimelineThumb(atMs = at, path = frame.file.absolutePath)
