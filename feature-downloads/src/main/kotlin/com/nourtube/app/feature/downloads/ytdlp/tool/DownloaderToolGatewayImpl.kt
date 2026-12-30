@@ -136,7 +136,12 @@ class DownloaderToolGatewayImpl @Inject constructor(
         val realMedia = resolvedMedia[media.sourceUrl]
             ?: throw Exception("حلّل الرابط من جديد عشان نكمل.")
         val option = quality?.let { resolvedOptions[it.id] } ?: bestVideoOption(realMedia)
-        val source = FrameSource.RemoteUrl.from(realMedia, option)
+        // ملحوظة: RemoteUrl.from بترجع النوع العام FrameSource، فالبناء المباشر أوضح هنا.
+        val source = FrameSource.RemoteUrl(
+            url = realMedia.sourceUrl,
+            infoJsonPath = realMedia.infoJsonPath,
+            formatSelector = option.formatSelector,
+        )
         val urls = try {
             clipEngine.resolveStreamUrls(source)
         } catch (e: YtDlpException) {
