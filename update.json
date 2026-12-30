@@ -1,1 +1,6 @@
-{"download_url":"https://github.com/eslamfoka-dev/NourTube6/releases/download/dev-apk-latest/NourTube6-Personal-arm64-v8a.apk","kill":false,"message":"NourTube 6.2: frame filmstrip inside the timeline editor (see every frame like a video editor, tap a frame to jump to it) and the timeline action buttons no longer crush on narrow screens.","min_version_code":6014}
+{
+  "download_url": "https://github.com/eslamfoka-dev/NourTube6/releases/download/dev-apk-latest/NourTube6-Personal-arm64-v8a.apk",
+  "kill": false,
+  "message": "NourTube 6.3: dead-link recovery in the player is much stronger — 6 re-resolve attempts spread over about a minute instead of 3 instant ones, so an expired link heals itself through the network's bot-check cooldown and carrier address rotation instead of stopping on the error screen.",
+  "min_version_code": 6019
+}
