@@ -345,9 +345,13 @@ class PlayerViewModelTest {
         val viewModel = newViewModel(streamResolver = resolver, playerConnection = connection)
 
         repeat(6) { connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED) }
+        // NourTube 6.3: the later re-resolve attempts wait on Dispatchers.Main (= testDispatcher,
+        // whose scheduler is independent of runTest's clock) — flush them before asserting.
+        testDispatcher.scheduler.advanceUntilIdle()
         assertEquals("six rejections should still recover", PlayerUiState.Ready, viewModel.uiState.value)
         val playsAfterSixth = connection.playStreamCallCount
         connection.playbackFailures.emit(NetworkFailureKind.STREAM_URL_REJECTED)
+        testDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue("seventh failure must surface", viewModel.uiState.value is PlayerUiState.Error)
         assertEquals("must not re-resolve again", playsAfterSixth, connection.playStreamCallCount)
