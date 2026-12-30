@@ -36,6 +36,13 @@ private const val NAV_ARG_VIDEO_ID = "videoId"
 /** Converts the sleep timer's minute-granularity selection ([SleepTimerOption.minutes]) to the milliseconds [selectSleepTimer]'s `delay` needs. */
 private const val MILLIS_PER_MINUTE = 60_000L
 
+/**
+ * NourTube 6.3: wait before each automatic re-resolve attempt (indexed by attempt - 1).
+ * The first retry is instant; the spread that follows totals ~67 s, which outlasts the
+ * extractor's 60 s bot-check cooldown and gives a rotating carrier address time to settle.
+ */
+private val RERESOLVE_DELAYS_MS = longArrayOf(0L, 2_000L, 5_000L, 10_000L, 20_000L, 30_000L)
+
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -241,8 +248,16 @@ class PlayerViewModel @Inject constructor(
     // (carrier CGNAT) more than once in a session, so a single silent re-resolve was not enough
     // and the second refusal stranded him on the error screen. Three attempts, then the error
     // is shown — still bounded, so a genuinely dead URL cannot loop forever.
+    //
+    // NourTube 6.3: the owner's field report (2026-12-30) showed three fast attempts were still
+    // not enough — they all fired inside the same bad window (the bot-check cooldown is a full
+    // minute, and a rotating CGNAT address needs time to settle), so the player gave up while
+    // the network was still unusable. Six attempts now, spread by [RERESOLVE_DELAYS_MS] over
+    // roughly a minute: the first retry is immediate (a plain address flip recovers at once),
+    // later ones wait out the cooldown/rotation. Still bounded — a genuinely dead URL ends on
+    // the error screen after the last attempt.
     private var reresolveAttempts = 0
-    private val maxReresolvesAfterFailure = 3
+    private val maxReresolvesAfterFailure = 6
 
     /**
      * Surfaces failures from the playback stage — the ones that happen *after* extraction already
@@ -260,6 +275,9 @@ class PlayerViewModel @Inject constructor(
                 if (isWorthReresolving(kind) && reresolveAttempts < maxReresolvesAfterFailure) {
                     reresolveAttempts++
                     _uiState.value = PlayerUiState.Loading
+                    // NourTube 6.3: wait before the later attempts (see maxReresolvesAfterFailure).
+                    val waitMs = RERESOLVE_DELAYS_MS.getOrElse(reresolveAttempts - 1) { 30_000L }
+                    if (waitMs > 0L) delay(waitMs)
                     // forceRefresh: without it the re-resolve is served the SAME cached links the
                     // CDN just refused, and the recovery silently does nothing.
                     connectThenLoad(forceRefresh = true)
