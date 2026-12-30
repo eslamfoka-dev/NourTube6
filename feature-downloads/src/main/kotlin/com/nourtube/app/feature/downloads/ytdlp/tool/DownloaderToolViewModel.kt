@@ -46,6 +46,11 @@ class DownloaderToolViewModel @Inject constructor(
                 selectedQualityId = null,
                 errorMessage = null,
                 successMessage = null,
+                previewUrls = emptyList(),
+                previewUserAgent = null,
+                previewFailed = false,
+                selectionStartMs = null,
+                selectionEndMs = null,
             )
         }
     }
@@ -77,6 +82,23 @@ class DownloaderToolViewModel @Inject constructor(
                         // اختيار افتراضي: أول جودة فيديو، وإلا أول جودة متاحة.
                         selectedQualityId = analysis.qualities.firstOrNull { q -> !q.isAudioOnly }?.id
                             ?: analysis.qualities.firstOrNull()?.id,
+                        previewUrls = emptyList(),
+                        previewUserAgent = null,
+                        previewFailed = false,
+                        selectionStartMs = null,
+                        selectionEndMs = null,
+                    )
+                }
+                // NourTube 6.1: معاينة التايم لاين بتتجهز في الخلفية بعد التحليل على طول.
+                val previewQuality = analysis.qualities.firstOrNull { q -> !q.isAudioOnly }
+                val preview = runCatching {
+                    gateway.previewStream(analysis.media, previewQuality)
+                }.getOrNull()
+                _state.update {
+                    if (it.media != analysis.media) it else it.copy(
+                        previewUrls = preview?.urls ?: emptyList(),
+                        previewUserAgent = preview?.userAgent,
+                        previewFailed = preview == null,
                     )
                 }
             } catch (e: Exception) {
@@ -141,6 +163,84 @@ class DownloaderToolViewModel @Inject constructor(
 
     fun clearMessages() {
         _state.update { it.copy(errorMessage = null, successMessage = null) }
+    }
+
+    // --- محرر التايم لاين (NourTube 6.1) ---
+
+    fun setSelectionStart(ms: Long) {
+        _state.update { it.copy(selectionStartMs = ms, errorMessage = null, successMessage = null) }
+    }
+
+    fun setSelectionEnd(ms: Long) {
+        _state.update { it.copy(selectionEndMs = ms, errorMessage = null, successMessage = null) }
+    }
+
+    /** «صورة هنا»: استخراج فريم عند موضع المشغّل الحالي في التايم لاين. */
+    fun extractFrameAtPosition(ms: Long) {
+        val state = _state.value
+        if (state.busy) return
+        val media = state.media ?: return
+        runSubmit("تم استخراج الصورة — معروضة تحت على طول.", showImages = true) {
+            gateway.extractFrameAt(media, ms)
+        }
+    }
+
+    /** «تنزيل الجزء لقطة»: الجزء المحدد في التايم لاين يتنزّل لقطة واحدة. */
+    fun downloadSelectionClip() {
+        val state = _state.value
+        if (state.busy) return
+        val media = state.media ?: return
+        val range = selectionRange(state) ?: return
+        runSubmit("بدأ تنزيل اللقطة — هتلاقيها في «ملفاتي».") {
+            gateway.downloadClips(
+                media = media,
+                quality = state.selectedQuality?.takeIf { !it.isAudioOnly },
+                ranges = listOf(range),
+                mode = state.clipOutputMode,
+            )
+        }
+    }
+
+    /** «فريمات الجزء»: فريمات الجزء المحدد في التايم لاين بنفس فاصل/حد تبويب الفريمات. */
+    fun extractFramesForSelection() {
+        val state = _state.value
+        if (state.busy) return
+        val media = state.media ?: return
+        val range = selectionRange(state) ?: return
+        val intervalSeconds = state.framesIntervalText.trim().toDoubleOrNull()
+        val maxFrames = state.framesMaxText.trim().toIntOrNull()
+        when {
+            intervalSeconds == null || intervalSeconds < 0.5 -> _state.update {
+                it.copy(errorMessage = "الفاصل بين الفريمات لازم يكون نصف ثانية على الأقل.")
+            }
+            maxFrames == null || maxFrames !in 1..500 -> _state.update {
+                it.copy(errorMessage = "عدد الفريمات الأقصى من 1 لـ 500.")
+            }
+            else -> runSubmit("تم استخراج الفريمات — معروضة تحت على طول.", showImages = true) {
+                gateway.extractFramesEvery(
+                    media = media,
+                    intervalMs = (intervalSeconds * 1000).toLong(),
+                    maxFrames = maxFrames,
+                    startMs = range.startMs,
+                    endMs = range.endMs,
+                )
+            }
+        }
+    }
+
+    /** الجزء المحدد لو سليم (بداية قبل نهاية)، وإلا رسالة خطأ وnull. */
+    private fun selectionRange(state: DownloaderToolState): ClipRangeMs? {
+        val start = state.selectionStartMs
+        val end = state.selectionEndMs
+        if (start == null || end == null) {
+            _state.update { it.copy(errorMessage = "حدّد بداية ونهاية الجزء من التايم لاين الأول.") }
+            return null
+        }
+        if (end <= start) {
+            _state.update { it.copy(errorMessage = "نهاية الجزء لازم تكون بعد بدايته.") }
+            return null
+        }
+        return ClipRangeMs(start, end)
     }
 
     /** زر التنفيذ الرئيسي — يتصرف حسب التبويب الحالي. */

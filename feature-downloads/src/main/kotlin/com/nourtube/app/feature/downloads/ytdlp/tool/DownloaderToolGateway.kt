@@ -31,6 +31,14 @@ interface DownloaderToolGateway {
 
     suspend fun analyze(url: String): Analysis
 
+    /**
+     * NourTube 6.1: روابط بث مباشرة قابلة للتشغيل لمحرر التايم لاين — الرابط الأول فيديو،
+     * والتاني (لو موجود) صوت منفصل بيتركّب عليه. [userAgent] يتبعت مع طلبات التشغيل.
+     */
+    data class PreviewStream(val urls: List<String>, val userAgent: String?)
+
+    suspend fun previewStream(media: ToolMediaSummary, quality: ToolQualityChoice?): PreviewStream
+
     /** تنزيل الفيديو كاملًا بالجودة المختارة. يرجع معرّف الجوب في «ملفاتي». */
     suspend fun enqueueFullVideo(media: ToolMediaSummary, quality: ToolQualityChoice): String
 
@@ -51,11 +59,16 @@ interface DownloaderToolGateway {
     /** صورة واحدة من الفيديو عند لحظة [atMs]. */
     suspend fun extractFrameAt(media: ToolMediaSummary, atMs: Long): String
 
-    /** فريمات كل [intervalMs] بحد أقصى [maxFrames] (افتراضي رقم 3: 500). */
+    /**
+     * فريمات كل [intervalMs] بحد أقصى [maxFrames] (افتراضي رقم 3: 500).
+     * [startMs]/[endMs] بيحددوا الجزء (من تحديد التايم لاين)؛ الافتراضي الفيديو كله.
+     */
     suspend fun extractFramesEvery(
         media: ToolMediaSummary,
         intervalMs: Long,
         maxFrames: Int,
+        startMs: Long = 0L,
+        endMs: Long? = null,
     ): String
 
     /**

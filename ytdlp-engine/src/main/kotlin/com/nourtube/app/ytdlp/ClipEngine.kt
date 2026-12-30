@@ -92,6 +92,13 @@ interface ClipEngine {
 
     /** Stops a running section download. Returns true when a process was found. */
     fun cancel(processId: String): Boolean
+
+    /**
+     * Direct playable stream URLs for a remote source (`yt-dlp -g`): the video URL first,
+     * then a separate audio URL when the format selector yields one. The timeline preview
+     * player plays these directly (merging video+audio when there are two).
+     */
+    suspend fun resolveStreamUrls(source: FrameSource.RemoteUrl): List<String>
 }
 
 @Singleton
@@ -333,6 +340,31 @@ class YoutubeDlClipEngine @Inject constructor(
 
     override fun cancel(processId: String): Boolean = engine.cancel(processId)
 
+    override suspend fun resolveStreamUrls(source: FrameSource.RemoteUrl): List<String> {
+        engine.ensureReady()
+        return withContext(Dispatchers.IO) { directUrls(source) }
+    }
+
+    /** Every direct stream URL `yt-dlp -g` prints for [source] (video first, audio second). */
+    private fun directUrls(source: FrameSource.RemoteUrl): List<String> {
+        val info = source.infoJsonPath?.let(::File)?.takeIf { it.isFile }
+        val request = (if (info != null) YoutubeDLRequest(emptyList()) else YoutubeDLRequest(source.url)).apply {
+            if (info != null) addOption("--load-info-json", info.absolutePath)
+            addOption("-g")
+            addOption("-f", source.formatSelector)
+            addOption("--no-playlist")
+            addOption("--no-warnings")
+            addOption("--socket-timeout", "15")
+            source.userAgent?.let { addOption("--user-agent", it) }
+        }
+        val out = runCatchingClip { YoutubeDL.getInstance().execute(request).out }
+        val urls = out.lineSequence().map { it.trim() }.filter { it.startsWith("http") }.toList()
+        if (urls.isEmpty()) {
+            throw YtDlpException(YtDlpFailure.NO_VIDEO, "yt-dlp returned no direct stream URL")
+        }
+        return urls
+    }
+
     /**
      * The FFmpeg input for [source]: a local path, or the direct stream URL from `yt-dlp -g`
      * (first line = the video stream when the selector is `bv*+ba/b`) plus its user agent.
@@ -342,22 +374,7 @@ class YoutubeDlClipEngine @Inject constructor(
             require(source.file.isFile) { "frame source does not exist: ${source.file.absolutePath}" }
             source.file.absolutePath to null
         }
-        is FrameSource.RemoteUrl -> {
-            val info = source.infoJsonPath?.let(::File)?.takeIf { it.isFile }
-            val request = (if (info != null) YoutubeDLRequest(emptyList()) else YoutubeDLRequest(source.url)).apply {
-                if (info != null) addOption("--load-info-json", info.absolutePath)
-                addOption("-g")
-                addOption("-f", source.formatSelector)
-                addOption("--no-playlist")
-                addOption("--no-warnings")
-                addOption("--socket-timeout", "15")
-                source.userAgent?.let { addOption("--user-agent", it) }
-            }
-            val out = runCatchingClip { YoutubeDL.getInstance().execute(request).out }
-            val directUrl = out.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("http") }
-                ?: throw YtDlpException(YtDlpFailure.NO_VIDEO, "yt-dlp returned no direct stream URL")
-            directUrl to source.userAgent
-        }
+        is FrameSource.RemoteUrl -> directUrls(source).first() to source.userAgent
     }
 
     /**

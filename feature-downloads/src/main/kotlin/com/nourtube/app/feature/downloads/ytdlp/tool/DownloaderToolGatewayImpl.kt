@@ -129,15 +129,93 @@ class DownloaderToolGatewayImpl @Inject constructor(
         return workDir.absolutePath
     }
 
+    override suspend fun previewStream(
+        media: ToolMediaSummary,
+        quality: ToolQualityChoice?,
+    ): DownloaderToolGateway.PreviewStream {
+        val realMedia = resolvedMedia[media.sourceUrl]
+            ?: throw Exception("حلّل الرابط من جديد عشان نكمل.")
+        val option = quality?.let { resolvedOptions[it.id] } ?: bestVideoOption(realMedia)
+        val source = FrameSource.RemoteUrl.from(realMedia, option)
+        val urls = try {
+            clipEngine.resolveStreamUrls(source)
+        } catch (e: YtDlpException) {
+            throw Exception(arabicMessage(e.failure))
+        }
+        return DownloaderToolGateway.PreviewStream(urls = urls, userAgent = source.userAgent)
+    }
+
+    /**
+     * NourTube 6.1: تنزيل جزء واحد من الفيديو بنفس طريقة اللقطات (yt-dlp --download-sections)
+     * ويرجع ملفه المحلي. الاستخراج من ملف محلي هو الطريق الموثوق: رابط الموقع المباشر كان
+     * بيرفض أو يقطع مع FFmpeg (بلاغ إسلام 2026-12-30: «صورة» و«فريمات» بيقعوا برسالة
+     * «حصلت مشكلة غير متوقعة» بينما اللقطات بتشتغل).
+     */
+    private suspend fun downloadSectionFile(
+        realMedia: AnalyzedMedia,
+        option: QualityOption,
+        range: ClipRange,
+    ): File {
+        val request = ClipDownloadRequest.from(
+            media = realMedia,
+            option = option,
+            ranges = listOf(range),
+            mode = ClipOutputMode.SEPARATE,
+        )
+        val workDir = File(toolDir(), "jimmi-sections/${System.currentTimeMillis()}")
+        val result = try {
+            clipEngine.downloadClips(request, workDir, "section-${UUID.randomUUID()}")
+        } catch (e: YtDlpException) {
+            throw Exception(arabicMessage(e.failure))
+        }
+        return result.clips.firstOrNull()?.file
+            ?: throw Exception("تنزيل الجزء فشل — جرّب تاني.")
+    }
+
+    /** حذف مجلد الجزء المؤقت اللي اتنزّل للاستخراج (الملف جواه clip-000/). */
+    private fun deleteSectionOf(sectionFile: File) {
+        runCatching { sectionFile.parentFile?.parentFile?.deleteRecursively() }
+    }
+
     override suspend fun extractFrameAt(media: ToolMediaSummary, atMs: Long): String {
         val realMedia = resolvedMedia[media.sourceUrl]
             ?: throw Exception("حلّل الرابط من جديد عشان نكمل.")
-        val source = FrameSource.RemoteUrl.from(realMedia, bestVideoOption(realMedia))
+        val option = bestVideoOption(realMedia)
         val outFile = File(toolDir(), "jimmi-frames/frame-${System.currentTimeMillis()}.jpg")
+        // الأساسي (6.1): ثوانٍ حوالين اللحظة تتنزّل محليًا وبعدين الاستخراج من الملف.
+        val sectionStart = maxOf(0L, atMs - 1_500L)
+        val sectionEnd = maxOf(
+            sectionStart + 500L,
+            media.durationMs?.let { minOf(it, atMs + 1_500L) } ?: (atMs + 1_500L),
+        )
+        var sectionError: Exception? = null
         try {
-            clipEngine.extractFrameAt(source, atMs, outFile)
-        } catch (e: YtDlpException) {
-            throw Exception(arabicMessage(e.failure))
+            val section = downloadSectionFile(realMedia, option, ClipRange(sectionStart, sectionEnd))
+            try {
+                clipEngine.extractFrameAt(
+                    FrameSource.LocalFile(section),
+                    atMs - sectionStart,
+                    outFile,
+                )
+            } catch (e: YtDlpException) {
+                throw Exception(arabicMessage(e.failure))
+            } finally {
+                deleteSectionOf(section)
+            }
+        } catch (e: Exception) {
+            sectionError = e
+        }
+        if (!outFile.isFile || outFile.length() == 0L) {
+            // خطة بديلة: الطريقة القديمة على الرابط المباشر.
+            try {
+                clipEngine.extractFrameAt(
+                    FrameSource.RemoteUrl.from(realMedia, option),
+                    atMs,
+                    outFile,
+                )
+            } catch (e: YtDlpException) {
+                throw sectionError ?: Exception(arabicMessage(e.failure))
+            }
         }
         registry.record(UUID.randomUUID(), realMedia.title, DownloadKind.IMAGE)
         return outFile.absolutePath
@@ -147,21 +225,52 @@ class DownloaderToolGatewayImpl @Inject constructor(
         media: ToolMediaSummary,
         intervalMs: Long,
         maxFrames: Int,
+        startMs: Long,
+        endMs: Long?,
     ): String {
         val realMedia = resolvedMedia[media.sourceUrl]
             ?: throw Exception("حلّل الرابط من جديد عشان نكمل.")
-        val source = FrameSource.RemoteUrl.from(realMedia, bestVideoOption(realMedia))
+        val option = bestVideoOption(realMedia)
         val outDir = File(toolDir(), "jimmi-frames/${System.currentTimeMillis()}")
-        try {
-            clipEngine.extractFramesEvery(
-                source = source,
-                intervalMs = intervalMs,
-                outputDir = outDir,
-                maxFrames = maxFrames,
-                durationMs = media.durationMs,
-            )
-        } catch (e: YtDlpException) {
-            throw Exception(arabicMessage(e.failure))
+        // الأساسي (6.1): الجزء المطلوب يتنزّل محليًا الأول وبعدين الفريمات تتاخد من الملف —
+        // قراءة الفيديو كله من الرابط المباشر كانت بتقع خصوصًا في الفيديوهات الطويلة.
+        val rangeEnd = endMs ?: media.durationMs
+        var extracted = false
+        if (rangeEnd != null && rangeEnd > startMs) {
+            try {
+                val section = downloadSectionFile(realMedia, option, ClipRange(startMs, rangeEnd))
+                try {
+                    clipEngine.extractFramesEvery(
+                        source = FrameSource.LocalFile(section),
+                        intervalMs = intervalMs,
+                        outputDir = outDir,
+                        maxFrames = maxFrames,
+                        durationMs = rangeEnd - startMs,
+                    )
+                } catch (e: YtDlpException) {
+                    throw Exception(arabicMessage(e.failure))
+                } finally {
+                    deleteSectionOf(section)
+                }
+                extracted = true
+            } catch (e: Exception) {
+                // بيكمّل على الخطة البديلة تحت.
+            }
+        }
+        if (!extracted) {
+            try {
+                clipEngine.extractFramesEvery(
+                    source = FrameSource.RemoteUrl.from(realMedia, option),
+                    intervalMs = intervalMs,
+                    outputDir = outDir,
+                    maxFrames = maxFrames,
+                    startMs = startMs,
+                    endMs = endMs,
+                    durationMs = media.durationMs,
+                )
+            } catch (e: YtDlpException) {
+                throw Exception(arabicMessage(e.failure))
+            }
         }
         registry.record(UUID.randomUUID(), realMedia.title, DownloadKind.FRAMES)
         return outDir.absolutePath

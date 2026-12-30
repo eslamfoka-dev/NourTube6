@@ -72,6 +72,15 @@ data class DownloaderToolState(
     val latestResultImages: List<String> = emptyList(),
     /** NourTube 6: كل الصور/الفريمات المستخرجة المحفوظة عند الأداة — شبكة المعاينة أسفل الشاشة. */
     val extractedImages: List<String> = emptyList(),
+    /** NourTube 6.1: روابط بث المعاينة المباشرة لمحرر التايم لاين (فاضية = المعاينة لسه/فشلت). */
+    val previewUrls: List<String> = emptyList(),
+    /** NourTube 6.1: وكيل المستخدم اللي يتبعت مع طلبات تشغيل المعاينة. */
+    val previewUserAgent: String? = null,
+    /** NourTube 6.1: جلب المعاينة فشل — التبويبات تحت لسه شغالة عادي. */
+    val previewFailed: Boolean = false,
+    /** NourTube 6.1: تحديد التايم لاين بأزرار «من هنا/إلى هنا» (ملي ثانية). */
+    val selectionStartMs: Long? = null,
+    val selectionEndMs: Long? = null,
 ) {
     val selectedQuality: ToolQualityChoice?
         get() = qualities.firstOrNull { it.id == selectedQualityId }

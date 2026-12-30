@@ -151,4 +151,18 @@ Share a video link and choose “Save to favorites (NourTube)”, or tap “Add 
     <string name="dl_tool_delete">Delete</string>
     <string name="dl_tool_add_clip">Add a clip</string>
     <string name="dl_tool_save_mode">How to save</string>
+    <string name="dl_tool_timeline_title">Timeline</string>
+    <string name="dl_tool_play">Play</string>
+    <string name="dl_tool_pause">Pause</string>
+    <string name="dl_tool_frame_here">Photo here</string>
+    <string name="dl_tool_from_here">From here</string>
+    <string name="dl_tool_to_here">To here</string>
+    <string name="dl_tool_download_selection">Download selection as clip</string>
+    <string name="dl_tool_frames_selection">Frames of selection</string>
+    <string name="dl_tool_zoom">Zoom</string>
+    <string name="dl_tool_prev_frame">Previous frame</string>
+    <string name="dl_tool_next_frame">Next frame</string>
+    <string name="dl_tool_preview_unavailable">Preview is not available for this link — the tabs below still work.</string>
+    <string name="dl_tool_selection">Selection</string>
+    <string name="dl_tool_frame_word">Frame</string>
 </resources>

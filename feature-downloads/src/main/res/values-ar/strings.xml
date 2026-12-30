@@ -151,4 +151,18 @@
     <string name="dl_tool_delete">حذف</string>
     <string name="dl_tool_add_clip">ضيف لقطة</string>
     <string name="dl_tool_save_mode">طريقة الحفظ</string>
+    <string name="dl_tool_timeline_title">التايم لاين</string>
+    <string name="dl_tool_play">تشغيل</string>
+    <string name="dl_tool_pause">إيقاف</string>
+    <string name="dl_tool_frame_here">صورة هنا</string>
+    <string name="dl_tool_from_here">من هنا</string>
+    <string name="dl_tool_to_here">إلى هنا</string>
+    <string name="dl_tool_download_selection">تنزيل الجزء لقطة</string>
+    <string name="dl_tool_frames_selection">فريمات الجزء</string>
+    <string name="dl_tool_zoom">زوم</string>
+    <string name="dl_tool_prev_frame">فريم قبل</string>
+    <string name="dl_tool_next_frame">فريم بعد</string>
+    <string name="dl_tool_preview_unavailable">المعاينة مش متاحة للرابط ده — التبويبات اللي تحت شغالة عادي.</string>
+    <string name="dl_tool_selection">الجزء المحدد</string>
+    <string name="dl_tool_frame_word">فريم</string>
 </resources>

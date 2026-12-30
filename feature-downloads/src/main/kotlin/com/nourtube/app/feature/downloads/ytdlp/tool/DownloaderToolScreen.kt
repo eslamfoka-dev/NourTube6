@@ -96,6 +96,28 @@ fun DownloaderToolScreen(
                     }
                 }
             }
+
+            // NourTube 6.1: محرر التايم لاين — الفيديو بيشتغل هنا بعد التحليل على طول.
+            if (state.previewUrls.isNotEmpty()) {
+                TimelineEditor(
+                    urls = state.previewUrls,
+                    userAgent = state.previewUserAgent,
+                    knownDurationMs = media.durationMs,
+                    selectionStartMs = state.selectionStartMs,
+                    selectionEndMs = state.selectionEndMs,
+                    busy = state.busy,
+                    onFrameHere = viewModel::extractFrameAtPosition,
+                    onSetStart = viewModel::setSelectionStart,
+                    onSetEnd = viewModel::setSelectionEnd,
+                    onDownloadSelection = viewModel::downloadSelectionClip,
+                    onFramesSelection = viewModel::extractFramesForSelection,
+                )
+            } else if (state.previewFailed) {
+                Text(
+                    stringResource(R.string.dl_tool_preview_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
 
         ScrollableTabRow(selectedTabIndex = state.tab.ordinal) {

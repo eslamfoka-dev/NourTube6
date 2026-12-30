@@ -30,6 +30,11 @@ dependencies {
     // Thumbnail on the Analyze screen. Already on :app's classpath, so no APK size.
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    // Timeline preview player in the downloader tool (NourTube 6.1). Already on :app's
+    // classpath via :player, so no APK size change.
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
+    implementation(libs.androidx.media3.common)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
